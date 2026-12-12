@@ -1,0 +1,4 @@
+# Candidate for approved technical work after intake. A native Chat's explicit
+# Ask for approval can use a different thread policy. Verify the live session.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"

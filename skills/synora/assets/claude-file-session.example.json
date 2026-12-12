@@ -1,0 +1,8 @@
+{
+  "disableClaudeAiConnectors": true,
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "deny": ["Bash", "PowerShell", "Monitor", "Agent", "WebFetch", "mcp__*"]
+  }
+}
