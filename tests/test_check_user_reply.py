@@ -35,3 +35,9 @@ class CheckUserReplyTest(unittest.TestCase):
                       'See <a href="technical.md">the design</a>.'):
             with self.subTest(draft=draft):
                 self.assertEqual(self.run_check(draft).returncode, 2)
+
+    def test_orca_visual_keeps_its_takeaway_in_the_reply(self):
+        marker = '::orca-visual{file="pair-matrix.html" title="Synthetic observations"}'
+        takeaway = "Five records are visible. Three have both measurements and support paired analysis."
+        self.assertEqual(self.run_check(marker).returncode, 1)
+        self.assertEqual(self.run_check(takeaway + "\n\n" + marker).returncode, 0)

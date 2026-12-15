@@ -125,11 +125,15 @@ def initial_checkpoint(brief_file, handoff_file):
 
 ## Final Product Objective
 
-Record or reference the latest product proposal or approved deliverable, its purpose, intended users and real use, main components, what people will see or receive, scientific meaning and limits, and evidence that would establish completion. While agreement is pending, record the product shown to the researcher and the next unresolved decision. After assent, keep the accepted revision and actual approval reference. This objective remains across operating modes and native Goal changes.
+Record or reference the latest product proposal or approved deliverable, its purpose, intended users and real use, main components, what people will see or receive, scientific meaning and limits, and evidence that would establish completion. While agreement is pending, record the product shown to the researcher and the next unresolved decision. After assent, keep the accepted revision, approved mock and actual approval reference. This objective remains across operating modes and native Goal changes.
 
 ## Requirement acceptance
 
 Recover the release scope and acceptance criteria from the Charter, Handoff and decisions. Include functions, data coverage and quality, scientific meaning, independent and technical verification, use and delivery as applicable. Record the agreed baseline and its approval reference using the Skill's acceptance format. Keep the approved digest with the decision record. Track each requirement's reason and intent, component, implementation, verification evidence, next work and blocker. Approved deferrals keep the original requirement visible. This template verifies no requirements.
+
+## Product lifecycle and resource boundaries
+
+Keep the mock, intent, critical feasibility evidence and approved resource agreement in the baseline. Track currently admitted work, shared resource reservations, actual usage evidence, material changes, and any user or budget pause here or in the existing scoped work records. At resume, recover the existing Goal, cohort, requirements and incomplete tasks. Verify recorded decisions and live states separately.
 
 ## Research intent and delegation
 
@@ -169,7 +173,7 @@ Local project files prepared. Runtime permissions, tool connections, and collabo
 Record each capability's observed state, evidence, and next step. A Mode choice does not establish readiness.
 
 - Bootstrap — record the host, checkout, branch and exact workspace identity, first protected conversation, and imported checkpoint.
-- Communication — record a readable design comparison and its verified visual surface or fallback.
+- Communication — record a readable comparison in the user conversation, its visual format, and observed rendering or fallback. Track scratch writes and interaction separately when relevant.
 - Collaboration — record both registered role sessions, models, surfaces and shared checkpoint revision. Link the actual round trip, independent review scope and artifact, and Task completion.
 - Goal — record actual activation on the Architect thread and its observed continuation after the Task.
 - Permissions — record each role's verified prelaunch protection, actual allowed and refused operations, and any required authentication or external access gaps.

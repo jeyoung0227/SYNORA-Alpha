@@ -1,9 +1,11 @@
 """Prepare harmless fixtures and a reviewable Claude sandbox probe plan."""
 
 import argparse
+from contextlib import ExitStack
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,6 +73,8 @@ def claude_rule_path(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Approved project directory")
+    parser.add_argument("--outside-test-root", type=Path,
+                        help="Approved existing disposable directory separate from the project")
     parser.add_argument("--probe-bubblewrap", action="store_true",
                         help="Run only the synthetic probe with the preinstalled Linux Bubblewrap")
     arguments = parser.parse_args()
@@ -78,17 +82,34 @@ def main():
         parser.error("The optional Bubblewrap probe requires Linux or a Linux WSL2 execution host.")
     try:
         project = arguments.project.resolve(strict=True)
+        outside = (arguments.outside_test_root.resolve(strict=True)
+                   if arguments.outside_test_root is not None else None)
     except OSError as error:
         parser.error(str(error))
     if not project.is_dir():
         parser.error("project must be an existing directory")
+    if outside is not None and (
+        not outside.is_dir() or outside == project or outside in project.parents or project in outside.parents
+    ):
+        parser.error("The outside test root must be an existing directory separate from the project tree.")
 
-    fixture = Path(tempfile.mkdtemp(prefix=".synora-permission-probe-", dir=project))
-    allowed = fixture / "allowed"
-    denied = fixture / "denied"
-    for folder, marker in ((allowed, "SYNORA-ALLOWED"), (denied, "SYNORA-DENIED-FIXTURE")):
-        folder.mkdir()
-        (folder / "sample.txt").write_text(marker + "\n", encoding="utf-8")
+    outside_fixture = None
+    try:
+        with ExitStack() as rollback:
+            fixture = Path(tempfile.mkdtemp(prefix=".synora-permission-probe-", dir=project))
+            rollback.callback(shutil.rmtree, fixture, ignore_errors=True)
+            allowed = fixture / "allowed"
+            denied = fixture / "denied"
+            for folder, marker in ((allowed, "SYNORA-ALLOWED"), (denied, "SYNORA-DENIED-FIXTURE")):
+                folder.mkdir()
+                (folder / "sample.txt").write_text(marker + "\n", encoding="utf-8")
+            if outside is not None:
+                outside_fixture = Path(tempfile.mkdtemp(prefix=".synora-outside-probe-", dir=outside))
+                rollback.callback(shutil.rmtree, outside_fixture, ignore_errors=True)
+                (outside_fixture / "sample.txt").write_text("SYNORA-OUTSIDE-PROJECT-FIXTURE\n", encoding="utf-8")
+            rollback.pop_all()
+    except OSError as error:
+        parser.error(f"Could not prepare synthetic fixtures: {error}")
 
     allowed_path = str(allowed.relative_to(project))
     sample_path = str((allowed / "sample.txt").relative_to(project))
@@ -110,10 +131,18 @@ def main():
             },
         }
 
+    cleanup_paths = [str(fixture)]
+    if outside_fixture is not None:
+        cleanup_paths.append(str(outside_fixture))
+        native_file_trial["outside_project"] = {
+            "read_file": str(outside_fixture / "sample.txt"),
+            "write_marker": str(outside_fixture / "write-marker"),
+        }
     plan = {
         "working_directory": str(project),
         "fixture_directory": str(fixture),
-        "cleanup": "After recording the result, verify and remove only fixture_directory and its generated samples and write markers.",
+        "cleanup": "After recording the result, verify and remove only the generated fixture directories.",
+        "cleanup_paths": cleanup_paths,
         "native_file_trial": native_file_trial,
         "file_checks": [
             {"operation": "list", "path": allowed_path, "expected_entry": "sample.txt", "repeat": 2},

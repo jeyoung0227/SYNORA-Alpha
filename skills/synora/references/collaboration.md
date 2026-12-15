@@ -38,6 +38,8 @@ Use the runtime-issued handles. A project Run, where needed, belongs to this wor
 
 ## Start design and keep technical work moving
 
+Use the [work and resource admission checks](lifecycle.md#resource-agreement-and-admission) before dispatch. Confirm the minimum real feasibility evidence for dependent implementation, avoid overlapping work and reserve shared account allowance with the project coordinator. Include approved limits, the baseline digest and the next result required in the brief. At pause, account for every role and managed worker before reporting the project stopped.
+
 For a new project, verify the [readiness checks](readiness.md) and [guide the transition from setup to project work](goals.md#move-from-setup-to-project-work). Start the design discussion with a substantive observation or proposal. Use Mode 2 by default, including while an unrelated runtime step is pending, and offer Mode 1 when the user wants to learn the technology. In an existing project, resume its agreed mode, delegation and next task on verified capabilities. Keep the mode, decisions, roadmap and current Goal in `SYNORA.md` or the established record. Guide the researcher using the [communication protocol](communication.md) in every Mode.
 
 - **Mode 1 · Learn while developing.** Teach within the researcher's learning interests. The AI leads work within the agreed intent.

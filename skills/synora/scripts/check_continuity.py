@@ -7,7 +7,10 @@ import sys
 from pathlib import Path
 from time import time
 
-from check_acceptance import eligible_work, evaluate
+from check_acceptance import eligible_work, evaluate, read_baseline
+from check_lifecycle import (
+    assess_work, checkpoint_boundary, first_output_state, pause_result, read_work_state, work_holds,
+)
 from initialize_project import file_state
 from workspace_binding import BINDING_FILE, add_binding_arguments, binding_bytes, binding_for
 
@@ -70,6 +73,19 @@ def product_context(plan):
     return {key: required_text(product, key) for key in ("objective", "component", "milestone", "output_effect")}
 
 
+def bound_requirements(objective, gate):
+    marker = f"\nAgreed baseline: {gate['digest']}\nThis milestone addresses:\n"
+    _, separator, remainder = objective.partition(marker)
+    if not separator:
+        return set()
+    lines = remainder.split("\n\n", 1)[0].splitlines()
+    if not lines or any(not line.startswith("- ") for line in lines):
+        return set()
+    identifiers = {line[2:] for line in lines}
+    known = set(gate["verified"]) | set(gate["deferred"]) | {row["id"] for row in gate["pending"]}
+    return identifiers if len(identifiers) == len(lines) and identifiers <= known else set()
+
+
 def assess(plan, observation=None, turn=None, *, project=None):
     """Classify the current boundary. Only a verified scheduler may take over ready work."""
     if not isinstance(plan, dict):
@@ -84,14 +100,20 @@ def assess(plan, observation=None, turn=None, *, project=None):
         objective = required_text(plan, "development_objective")
     product = product_context(plan)
     gate = None
+    baseline = None
     next_requirement = None
-    if "acceptance" in plan:
+    durable = read_work_state(project) if project is not None else None
+    has_pause = durable is not None and "pause" in durable
+    if "acceptance" in plan and not has_pause:
         if product is None or project is None:
             raise ValueError("Acceptance evaluation requires the confirmed project and product context.")
         gate = evaluate(project, product, plan["acceptance"])
+        baseline, digest = read_baseline(project)
+        if digest != gate["digest"]:
+            raise ValueError("The baseline changed during the boundary check. Read the project state again.")
     promised = plan.get("goal_completion_requirement_ids")
     pending_ids = {row["id"] for row in gate["pending"]} if gate else set()
-    if promised is not None:
+    if promised is not None and not has_pause:
         known = pending_ids | set(gate["verified"]) | set(gate["deferred"]) if gate else set()
         if (not isinstance(promised, list) or not promised
                 or any(not isinstance(item, str) or item not in known for item in promised)
@@ -117,14 +139,44 @@ def assess(plan, observation=None, turn=None, *, project=None):
     if not isinstance(runtime, dict) or runtime.get("activation") not in ("native", "user", "unavailable"):
         raise ValueError("runtime.activation must be native, user, or unavailable.")
     state, goal = scoped_goal(observation, thread)
+    boundary = plan.get("boundary")
+    recorded_boundary = boundary
+    implementation_holds = {}
+    alignment_stage, slice_ids = None, set()
+    if durable is not None or baseline and "lifecycle" in baseline:
+        current_digest = gate["digest"] if gate else required_text(durable, "digest")
+        supplied = boundary if boundary is not None else {"digest": current_digest, "workspace": str(project)}
+        recorded_boundary = checkpoint_boundary(project, current_digest, supplied, current=durable)
+    if baseline and "lifecycle" in baseline:
+        alignment_stage, slice_ids = first_output_state(project, baseline, gate["digest"], recorded_boundary)
+        implementation_holds = work_holds(project, baseline, gate["digest"], recorded_boundary)
+    # During slice review, the existing boundary may identify one independent
+    # preparation action recorded on the pending requirement. It never widens a Goal.
+    if (alignment_stage == "first_output_review_required" and work["status"] in ("ready", "none")
+            and work.get("kind", "implementation") == "implementation" and isinstance(boundary, dict)):
+        prepared_ids = boundary.get("requirements")
+        prepared_kind = boundary.get("kind")
+        if (prepared_kind in ("validation", "reversible") and isinstance(prepared_ids, list)
+                and len(prepared_ids) == 1 and isinstance(prepared_ids[0], str) and prepared_ids[0] in pending_ids):
+            prepared = plan["acceptance"]["progress"].get(prepared_ids[0], {}).get("next")
+            if (isinstance(prepared, dict) and prepared.get("status") == "ready"
+                    and prepared.get("kind") == prepared_kind):
+                required_text(prepared, "action")
+                work = prepared
+                next_requirement = prepared_ids[0]
     previous_objective = plan.get("previous_objective")
     needs_goal_preparation = False
-    goal_requirements_pending = bool(promised and pending_ids.intersection(promised))
     current_goal = bool(state == "active" and goal["objective"] == objective)
+    native_requirements = bound_requirements(objective, gate) if current_goal and gate else set()
+    if native_requirements and promised is not None and set(promised) != native_requirements:
+        raise ValueError("Goal completion requirements must match the active native objective.")
+    milestone_requirements = native_requirements or promised
+    goal_requirements_pending = bool(milestone_requirements and pending_ids.intersection(milestone_requirements))
     can_select = state in ("absent", "complete") or (state == "unverified" and runtime["activation"] == "unavailable")
     if work["status"] == "none" and pending_ids and (can_select or (current_goal and goal_requirements_pending)):
         next_requirement, selected = eligible_work(
-            gate, plan["acceptance"]["progress"], requirement_ids=promised if current_goal else None,
+            gate, plan["acceptance"]["progress"], requirement_ids=milestone_requirements if current_goal else None,
+            implementation_holds=implementation_holds,
         )
         if selected:
             required_text(work, "completion_evidence")
@@ -158,11 +210,51 @@ def assess(plan, observation=None, turn=None, *, project=None):
             outcome["acceptance"] = gate
         if next_requirement is not None:
             outcome["next_requirement"] = next_requirement
+        if alignment_stage == "first_output_review_required":
+            outcome["first_output_review_pending"] = True
         return outcome
 
+    pause = recorded_boundary.get("pause") if isinstance(recorded_boundary, dict) else None
+    if pause is not None:
+        if (not isinstance(pause, dict) or project is None or recorded_boundary.get("workspace") != str(project)
+                or (gate and recorded_boundary.get("digest") != gate["digest"])):
+            raise ValueError("Use a project-scoped pause record.")
+        if has_pause and pause.get("resume") and "acceptance" in plan and product:
+            baseline, digest = read_baseline(project)
+            if (digest != recorded_boundary["digest"] or digest != plan["acceptance"].get("approved_digest")
+                    or baseline["objective"] != product["objective"]):
+                raise ValueError("Reconcile the product and approved digest before resuming.")
+        resources = baseline.get("lifecycle", {}).get("resources", {}) if baseline else {}
+        paused = pause_result(pause, resources, recorded_boundary, time())
+        if ((state == "active" and (matches or setup))
+                or (state == "unverified" and runtime["activation"] != "unavailable")):
+            paused = "pause_pending"
+        elif state == "active" and paused == "resume_ready":
+            paused = "reconcile_resume_state"
+        if runtime.get("user_stop") is True:
+            if pause.get("reason") != "user":
+                paused = "pause_pending"
+            elif paused != "pause_pending":
+                paused = "paused"
+        if paused == "resume_ready" and not resources:
+            paused = "reconcile_resume_state"
+        if paused == "resume_ready" and runtime["activation"] != "unavailable":
+            actual_goal = ({"thread": thread, "created_at": goal["createdAt"], "objective": goal["objective"]}
+                           if goal else {"thread": thread, "state": "absent"})
+            if pause.get("goal") != actual_goal:
+                paused = "reconcile_resume_state"
+        if paused == "resume_ready":
+            paused = (assess_work(project, baseline, recorded_boundary["digest"], boundary)["state"]
+                      if isinstance(boundary, dict) else "reconcile_resume_state")
+        if paused == "resume_ready":
+            return result("CONTINUE", "resume_project", may_end=False)
+        return result("BLOCKED", "preserve_project_pause", may_end=paused != "pause_pending",
+                      lifecycle_state=paused, reason="Project pause remains in force.",
+                      resume="Read back role, worker and continuation states. Resume only under the recorded policy.")
     if runtime.get("user_stop") is True:
-        must_pause = state == "active" and matches
+        must_pause = state == "active" and (matches or setup)
         return result("BLOCKED", "honor_user_stop", may_end=not must_pause, owner="researcher",
+                      lifecycle_state="pause_pending",
                       reason="The researcher stopped development.", resume=required_text(runtime, "resume"))
 
     if "blocker" in runtime:
@@ -186,8 +278,36 @@ def assess(plan, observation=None, turn=None, *, project=None):
         return result("BLOCKED", "preserve_native_stop", owner=required_text(runtime, "owner"),
                       reason=f"The native Goal is {state}.", resume=required_text(runtime, "resume"))
 
+    work_kind = work.get("kind", "implementation")
+    if work["status"] in ("ready", "none") and work_kind == "implementation":
+        hold_native = state == "active" and (matches or setup)
+        if alignment_stage == "alignment_update_required":
+            return result("CONTINUE", "reconcile_product_alignment", may_end=False,
+                          hold_native_dependent_work=hold_native,
+                          reason="Recover or confirm product alignment before new implementation.")
+        if alignment_stage == "first_output_slice_required":
+            return result("CONTINUE", "record_first_output_slice", may_end=False,
+                          hold_native_dependent_work=hold_native, first_output_requirements=sorted(slice_ids))
+        if alignment_stage == "first_output_review_required":
+            return result("ASK USER", "review_first_output", may_end=not hold_native,
+                          hold_native_dependent_work=hold_native, owner="researcher",
+                          request="Show the actual first output beside the approved mock and ask whether they match.",
+                          expected="Record the researcher's observed feedback against this baseline and output.")
+        proposed_ids = boundary.get("requirements") if isinstance(boundary, dict) else None
+        beyond_slice = isinstance(proposed_ids, list) and any(
+            isinstance(identifier, str) and identifier not in slice_ids for identifier in proposed_ids
+        )
+        if alignment_stage == "first_output_build" and (
+            work["status"] == "none" or beyond_slice or next_requirement is not None and next_requirement not in slice_ids
+        ):
+            return result("CONTINUE", "select_first_output_work", may_end=False,
+                          hold_native_dependent_work=hold_native, first_output_requirements=sorted(slice_ids))
+
     if work["status"] == "none":
         evidence = required_text(work, "completion_evidence")
+        if implementation_holds.keys() - set(gate["deferred"] if gate else ()):
+            return result("BLOCKED", "reconcile_product_acceptance", hold_native_dependent_work=current_goal,
+                          reason="Resolve material changes or invalidated feasibility before reporting product completion.")
         if product is not None and (gate is None or not gate["ready"]):
             if state == "active" and matches:
                 if goal_requirements_pending:
@@ -209,17 +329,53 @@ def assess(plan, observation=None, turn=None, *, project=None):
                       hold_native_dependent_work=state == "active" and matches,
                       request=required_text(work, "action"), expected=required_text(work, "expected"))
     if work["status"] == "blocked":
-        return result("BLOCKED", "resolve_work_blocker", **{
+        return result("BLOCKED", "resolve_work_blocker", hold_native_dependent_work=current_goal, **{
             key: required_text(work, key) for key in ("reason", "owner", "resume")
         })
 
     next_work = required_text(work, "action")
-    if state == "active" and not matches:
-        if setup:
-            return result("CONTINUE", "finish_setup_or_work_now", may_end=False, next=next_work)
+    if state == "active" and not matches and not setup:
         return result("ASK USER", "resolve_conflicting_goal", owner="researcher", next=next_work,
                       request="Confirm which objective this conversation should pursue.",
                       expected="The existing active Goal is preserved until the conflict is resolved.")
+    if durable is not None and (baseline is None or "lifecycle" not in baseline):
+        return result("CONTINUE", "reconcile_product_lifecycle", may_end=False, next=next_work,
+                      hold_native_dependent_work=current_goal)
+    if product is not None:
+        if gate is None:
+            return result("CONTINUE", "establish_requirement_baseline", may_end=False, next=next_work)
+        if "lifecycle" not in baseline:
+            return result("CONTINUE", "reconcile_product_lifecycle", may_end=False, next=next_work,
+                          hold_native_dependent_work=current_goal)
+        bound = bound_requirements(objective, gate)
+        needs_binding = runtime["activation"] != "unavailable" and work_kind == "implementation"
+        if needs_binding and (not bound or next_requirement is not None and next_requirement not in bound):
+            return result("CONTINUE", "prepare_requirement_goal", may_end=False, next=next_work,
+                          hold_native_dependent_work=current_goal)
+        if not isinstance(boundary, dict):
+            return result("CONTINUE", "check_work_admission", may_end=False, next=next_work,
+                          hold_native_dependent_work=current_goal)
+        admission = assess_work(project, baseline, gate["digest"], boundary)
+        proposed = set(boundary.get("requirements", []))
+        if (boundary.get("kind") != work_kind
+                or (needs_binding and proposed != bound)
+                or (next_requirement is not None and next_requirement not in proposed)):
+            return result("CONTINUE", "check_work_admission", may_end=False, next=next_work,
+                          hold_native_dependent_work=current_goal)
+        if admission["state"] == "first_output_review_required" and alignment_stage == "first_output_build":
+            return result("CONTINUE", "select_first_output_work", may_end=False,
+                          hold_native_dependent_work=current_goal, first_output_requirements=sorted(slice_ids))
+        if admission["state"] != "ready":
+            return result("BLOCKED", "resolve_work_admission", may_end=not current_goal,
+                          hold_native_dependent_work=current_goal,
+                          lifecycle=admission, next=next_work)
+        if work_kind in ("validation", "reversible"):
+            if alignment_stage == "first_output_review_required":
+                return result("CONTINUE", "work_this_turn", may_end=False, next=next_work,
+                              hold_native_dependent_work=current_goal or setup)
+            return result("CONTINUE", "work_this_turn", may_end=False, next=next_work)
+    if setup and state == "active":
+        return result("CONTINUE", "finish_setup_or_work_now", may_end=False, next=next_work)
     if state == "active":
         # An earlier completed setup test can establish the scheduler on this
         # same thread. It cannot establish that this development Goal has run.

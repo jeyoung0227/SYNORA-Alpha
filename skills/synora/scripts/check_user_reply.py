@@ -12,6 +12,7 @@ LINK = re.compile(
 )
 REFERENCE = re.compile(r"^\s*\[[^\]]+\]:\s*\S")
 TRAILING_LINK = re.compile(r"(?:\[[^\]]+\]\([^()\n]+\)|<?https?://[^\s<>]+>?)", re.I)
+ORCA_VISUAL = re.compile(r"^\s*::orca-visual\{")
 
 
 def violations(draft, allow_trailing_links=False):
@@ -21,8 +22,8 @@ def violations(draft, allow_trailing_links=False):
     if allow_trailing_links:
         while last and (not lines[last - 1].strip() or TRAILING_LINK.fullmatch(lines[last - 1].strip())):
             last -= 1
-    if not any(line.strip() for line in lines[:last]):
-        raise ValueError("Put the substantive explanation in the reply before sending a link.")
+    if not any(line.strip() and not ORCA_VISUAL.match(line) for line in lines[:last]):
+        raise ValueError("Put the substantive explanation in the reply alongside any visual or link.")
     return [str(number) for number, line in enumerate(lines[:last], 1)
             if LINK.search(line) or REFERENCE.match(line)]
 

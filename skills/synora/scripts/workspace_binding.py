@@ -30,10 +30,11 @@ def read_orca(binary, *arguments):
     return runtime, data
 
 
-def live_binding(project, session, *, peer=None, expect_architect=False):
+def live_binding(project, session, *, peer=None, expect_architect=False, orca_binary=None,
+                 check_git=True):
     if Path.cwd().resolve() != project:
         raise ValueError("Run this check from the intended conversation's workspace root.")
-    binary = shutil.which("orca")
+    binary = orca_binary or shutil.which("orca-ide") or shutil.which("orca")
     if not binary:
         raise ValueError("No local Orca command is available from this execution host.")
     runtime, result = read_orca(binary, "worktree", "show", "--worktree", f"path:{project}")
@@ -43,7 +44,7 @@ def live_binding(project, session, *, peer=None, expect_architect=False):
     if Path(workspace["path"]).resolve() != project or workspace.get("hostId") != "local":
         raise ValueError("The exact registered path and execution host do not match this checkout.")
     git = workspace.get("git")
-    if git:
+    if git and check_git:
         from inspect_environment import git_context
 
         actual = git_context(project, shutil.which("git"))

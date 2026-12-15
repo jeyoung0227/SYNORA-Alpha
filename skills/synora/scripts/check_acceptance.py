@@ -65,6 +65,8 @@ def read_baseline(project):
         if not isinstance(row, dict):
             raise ValueError("Each acceptance requirement must be an object.")
         identifier = text(row, "id")
+        if identifier != identifier.strip() or "\n" in identifier or "\r" in identifier:
+            raise ValueError("Acceptance IDs must fit on one line without surrounding spaces.")
         if identifier in requirements:
             raise ValueError(f"Duplicate requirement {identifier}.")
         for key in ("criterion", "reason", "intent", "component"):
@@ -124,6 +126,8 @@ def valid_evidence(project, record, required_scope, check, implementer):
 
 
 def evaluate(project, product, acceptance):
+    from check_lifecycle import dependency_holds, first_output_state, read_work_state, validated_lifecycle
+
     if not isinstance(acceptance, dict):
         raise ValueError("Provide acceptance progress and a separately recorded approved digest.")
     baseline, digest = read_baseline(project)
@@ -135,6 +139,9 @@ def evaluate(project, product, acceptance):
     required_ids = {row["id"] for row in baseline["requirements"]}
     if progress.keys() - required_ids:
         raise ValueError("Progress includes a requirement outside the approved baseline.")
+    lifecycle = validated_lifecycle(project, baseline) if "lifecycle" in baseline else None
+    mock = lifecycle["mock"] if lifecycle else {}
+    external_holds = dependency_holds(project, baseline) if lifecycle else {}
 
     verified = []
     deferred = []
@@ -150,13 +157,24 @@ def evaluate(project, product, acceptance):
             raise ValueError(f"{key} evidence must be keyed by the required checks.")
         missing = [check for check, scope in requirement["requires"].items()
                    if not valid_evidence(project, artifacts.get(check), scope, check, item.get("implementer"))]
+        if key in mock.get("requirement_ids", []):
+            alignment = artifacts.get("mock_alignment")
+            if (not valid_evidence(project, alignment, "release", "mock_alignment", None)
+                    or alignment.get("baseline") != digest or alignment.get("mock_sha256") != mock["sha256"]
+                    or alignment.get("outcome") != "aligned"
+                    or mock["path"] in alignment["artifacts"]
+                    or ("alignment" in mock and (alignment.get("reviewed_by") != "researcher"
+                        or not isinstance(alignment.get("review"), str) or not alignment["review"].strip()))):
+                missing.append("mock_alignment")
         if status == "explicitly_deferred" and key in baseline.get("deferrals", {}):
             deferred.append(key)
-        elif status == "verified" and not missing:
+        elif status == "verified" and not missing and key not in external_holds:
             verified.append(key)
         else:
             pending.append({"id": key, "component": requirement["component"], "status": status,
                             "missing_checks": missing, "depends_on": requirement.get("depends_on", [])})
+            if key in external_holds:
+                pending[-1]["external_holds"] = external_holds[key]
     # A downstream result cannot pass when a prerequisite remains unverified.
     required = {row["id"]: row for row in baseline["requirements"]}
     order = dependency_order({key: row.get("depends_on", []) for key, row in required.items()})
@@ -166,11 +184,13 @@ def evaluate(project, product, acceptance):
             row = required[key]
             pending.append({"id": key, "component": row["component"], "status": "dependency_pending",
                             "missing_checks": [], "depends_on": row["depends_on"]})
+    stage = first_output_state(project, baseline, digest, read_work_state(project))[0] if lifecycle else "legacy"
     return {"release": baseline["release"], "scope": baseline["scope"], "digest": digest,
-            "verified": verified, "deferred": deferred, "pending": pending, "ready": not pending}
+            "verified": verified, "deferred": deferred, "pending": pending, "first_output": stage,
+            "ready": not pending and stage in ("ready", "legacy")}
 
 
-def eligible_work(gate, progress, *, requirement_ids=None):
+def eligible_work(gate, progress, *, requirement_ids=None, implementation_holds=None):
     confirmed = set(gate["verified"])
     holds = []
     needs_triage = False
@@ -181,8 +201,15 @@ def eligible_work(gate, progress, *, requirement_ids=None):
             continue
         key = requirement["id"]
         work = progress.get(key, {}).get("next")
+        hold = (implementation_holds or {}).get(key)
         if not isinstance(work, dict) or work.get("status") not in ("ready", "user", "blocked"):
             needs_triage = True
+        elif work["status"] == "ready" and hold:
+            holds.append((key, hold))
+        elif work["status"] == "ready" and requirement.get("external_holds"):
+            holds.append((key, {"status": "blocked", "owner": "Architect",
+                               "reason": "Verify critical dependencies before dependent implementation.",
+                               "resume": "Confirm the exact resource or seek approval for a materially different substitute."}))
         elif work["status"] == "ready" and requirement["status"] != "blocked":
             text(work, "action")
             return key, work

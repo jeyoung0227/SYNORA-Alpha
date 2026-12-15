@@ -15,11 +15,13 @@
 ## Environment and progress
 
 - Desktop operating system and selected or proposed execution host, marked separately
+- Device used for conversation, location of working files and local history, and optional GitHub choice
+- Environment stage, verified host and connection, and the first protected conversation that can take over. Record pending consent separately from product approval.
 - New or existing project, intended folder on that host, and verified GitHub repository or pending connection
 - Intended Orca project, first conversational agent, known launch protection, and steps still pending
 - Known workspace identity and checkpoint revision, verified role locations, and incomplete readiness checks
 - Communication needs and any visual surface already confirmed for this conversation
-- Approved package or release location, if available to the execution host
+- Selected SYNORA version and exact release tag, checkout or verified package. Record what the execution host can read and any missing access to this same version.
 - Tools, sign-in, and setup steps verified so far, with evidence
 - Reported steps that the execution AI still needs to verify
 - For an existing project, current checkout, instructions, working practices and open work to preserve
@@ -30,6 +32,9 @@
 
 - Project actions the user already approved, including their scope
 - Accepted product revision and reference to the actual approval or existing Charter, or the open product question and what was last shown if agreement is pending
+- Approved mock or the specific missing interpretation to confirm, its scientific limits, and the actual decision reference. Include the settled rules with their boundary cases, the reviewed scope inventory, the assumption list and the prediction round. Keep synthetic inputs separate from product data.
+- Critical dependencies, actual minimum-run evidence or pending probes, and what can proceed independently.
+- Approved resource allocation, shared usage windows and funding boundaries, reserves, and pause/resume policy or missing agreement. Record only scoped evidence.
 - Delegated domain and technical judgments, verification criteria, and decisions reserved for the user
 - Decisions or required consent still pending
 - Answered decisions whose first authorized follow-up is still pending

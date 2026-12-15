@@ -1,10 +1,25 @@
 # Set up development permissions
 
+## Reuse the environment and protect the work
+
+Keep the selected computer, account, tools and working session whenever they can support the required protection. Recommend the first viable approach for the work the researcher actually needs.
+
+1. **Use existing official controls.** Check the installed host, client and agent versions, the actual session or launch route, inherited settings, tools and approval behavior. Reuse a verified protected session. Prefer a read-only reviewer and an implementation role with the smallest relevant write and test scope. If the iPad can approve operations but cannot configure a launch, [check another supported surface on the same host](orca-bootstrap.md#3-open-chat-with-protection-in-place-before-work). A missing menu is a capability question.
+2. **Configure in place when needed.** Let an existing authorized execution AI inspect or prepare project-specific or per-session settings using the native provider controls and templates below. Prefer Structured Chat for the researcher conversation when that launch can enforce the needed boundaries. Use a verified protected Terminal-backed Chat when the required Structured Chat controls are unavailable. Explain any one-time consent in terms of the access and change it permits. Confirm the actual startup configuration, and use a fresh session only where the provider needs one. Preserve the existing server, account, working state and permissions outside the project.
+3. **Keep progress within verified capabilities.** If one protection fails or approval is pending, identify which role, tool and operation are affected. Continue product design, approved public literature research in a separate safe conversation, and local reads or edits whose boundaries are already verified. Let an existing protected role run tests when available. Keep unavailable shell, file or external operations off the affected session. If all local access is unverified, keep working in the conversation without touching host files or sending restricted data.
+4. **Consider separate isolation only for a remaining risk.** If the required work still cannot be isolated on the approved environment, state the specific unmet protection, the simpler routes checked, and the remaining safe work. Explain why another account, container, VM or server would help, what protections still need verification, and the cost and setup impact. Discuss only the option that resolves the problem. Obtain separate approval before creating or moving anything.
+
+Use known facts to assess risk. Ask only a missing fact that changes the decision. For a personal synthetic trial without sensitive data, use the simplest verified controls for bounded edits and tests. On shared hosts, verify relevant outside-project reads as well as writes, and check applicable credentials, services, command networking and connector reach before those operations or unattended work. On a sensitive or institutional host, follow its policy and the authorized routes. A personal label is not proof of isolation, and institution rules do not become optional because a UI omits a control.
+
 ## Protect the first conversation before it acts
 
 Use the [Orca launch procedure](orca-bootstrap.md#3-open-chat-with-protection-in-place-before-work) to prove what applies at startup or before the first tool-capable turn. Verify the chosen host, agent, executable and startup route, including inherited grants, exposed connectors and any broader pre-approved scopes. The permission label is only one input. A trusted Codex Chat in **Ask for approval** can start in read-only with approvals. Claude Chat in **Ask for approval** retains applicable Claude rules, so check those rules before treating it as safe for a shared host. Scope MCP and repository credentials independently. Do not offer Full access, disable protection or change shared defaults when no scoped route is available.
 
-After launch, have the execution AI compare the actual host, workspace, surface and mode with the launch evidence, then exercise allowed and refused actions on disposable data. Seeing a settings example or a successfully opened chat does not establish a runtime boundary. If a provider requires the user to approve something, explain access, effect and scope in plain language in the working conversation.
+After launch, have the execution AI compare the actual host, workspace, surface and mode with the launch evidence, then exercise allowed and refused actions on disposable data. The [probe helper](../scripts/prepare_permission_probe.py) can prepare a real outside-project marker under a separately authorized synthetic directory with `--outside-test-root`. Test only the surfaces the role will use. A denied read of one named file within the project leaves outside-project access unverified. A refused write does not establish a refused read. A shell result does not establish file-tool or connector scope. If a provider requires approval, explain access, effect and scope in the conversation.
+
+When cloud roles, credentials or internal services are relevant, have the authorized operator confirm their effective reach and the command's network boundary. Check network enforcement against a disposable permitted test endpoint when needed. Keep actual credentials, cloud metadata services and unrelated files out of positive and negative probes. A file-only rule cannot establish protection for these paths.
+
+A sandbox startup error can occur before the test command runs at all. Preserve the first useful error, distinguish startup failure from a tested denial, and try only the relevant official controls that preserve the required boundary. Do not relax the policy to get a passing test. The authorized AI can keep file-only or other verified work going while shell support is resolved.
 
 Check both roles independently in the actual intended workspace. Verify startup settings before giving a newly created peer any project context or task. A CLI launch surface flag and the first role's permission result leave the second role's startup unverified. Once both are protected, collect collaboration evidence separately from the permission smoke tests.
 
@@ -14,7 +29,9 @@ Apply the [user intervention policy](user-intervention.md) to every prompt. Diag
 
 For each affected AI role, describe what it can currently read or change, what a test actually allowed or refused outside the project, what commands and external tools can do, and what this means for other projects on a shared host. Label statements based on a report or settings separately from observed access. A tool's access result applies to that tool and test, not every operation of the agent. For the affected session, hold file changes, commands and external tool actions that depend on unverified protection, including edits inside the project if their access boundary is unknown. Use already verified capabilities while the AI checks a disposable fixture or selects a verified route. Ask only for the specific approval or screen action that is still necessary. [Explaining who acts next](communication.md#report-status-and-the-next-action)
 
-Recommend one protection approach using the user's circumstances and the detected execution environment. Ask whether the computer is personal, shared, or used for work, whether it holds unrelated sensitive files, and whether unattended work matters only when those answers affect the recommendation. Keep technical configuration choices with the AI.
+In Mode 1, explain technical settings as far as the researcher wants to learn. In Mode 2, start with what the current role can read or edit, what access outside the project is verified, what approval will be requested, what can run unattended, and what stays pending. In Mode 3, report the same practical boundary for supervision. Keep configuration choices with the AI. If it cannot inspect, say what is unknown and continue any eligible work.
+
+When the user is asking about a permission failure, answer that first. Give one step and the work that can continue, without repeating project creation or sending the user to look for settings on an unverified surface. For example, with verified file-only access and failed shell protection, explain that local review can continue and only the tests need another verified executor or a repair.
 
 Ask for a single decision on the development scope you can actually apply. For example, explain which project folder the two AI sessions can edit, which role can run tests, and which repository they can update. Explain access to other files, internet use and data transfer, possible costs, which actions still require consent, and how to stop work or revoke access. Match each protection claim to a test in the running session. Treat a merge grant as a separate recorded decision. Recheck effective settings and identity after restart.
 
@@ -31,7 +48,7 @@ Account sign-in, credential changes, installation, policy changes, out-of-scope 
 | Container or virtual machine | A separate execution environment. Verify mounted files, shared directories, forwarded sockets, network, and exposed credentials. |
 | Separate server | A different machine boundary. Check the remote account, its other projects, files and services, and the cost of keeping it available. |
 
-On a personal computer, start with dedicated project files, supported scoped file tools, and bounded execution for the role that runs tests. On a work or shared computer, respect its existing policy and use verified boundaries before granting unattended execution or access to any sensitive file. On a dedicated host, verify which accounts, credentials, project files, and services are actually exposed. The [environment guide](environments.md) lists provider controls on Windows, macOS, and Linux. Bubblewrap is an optional Linux path in SYNORA. If command protection is unavailable, continue scoped reads and edits, delegate tests to an already protected role, and retain human confirmation or leave affected actions unavailable. Keep the higher-risk features pending while setup proceeds elsewhere.
+Use [the order above](#reuse-the-environment-and-protect-the-work). An approval controls whether an action may proceed. A process boundary controls what the action can actually reach. Repository trust, a working folder and mode labels alone establish neither outside-project read denial nor network confinement. The [environment guide](environments.md) lists platform controls. Bubblewrap is an optional route to evaluate when already available, with its own checks. It is unnecessary for a role that can perform the required work through other verified controls.
 
 ## Discover and approve routine integrations during setup
 
@@ -50,6 +67,22 @@ The following are examples to check against the available tool schema. The displ
 ## Start with the smallest permission change
 
 In Codex and Claude Code, use scoped file tools for reads, search, and edits when available. A read-only review typically needs file reads, targeted search, and existing verification evidence. If a shell tool is the supported route, use the approved working directory, concrete paths, and one independently authorized operation at a time. Run the exact verified test invocation as its own operation. Compose a response in the file or message tool and send it through one scoped Orca call. After a refusal, keep the same boundary and resolve the cause before attempting the action again.
+
+For ordinary Codex writes, reuse the [project example](../assets/codex-project.example.toml) only when its allowed read reach fits the project. Where outside reads must be denied, a supported named Codex profile can grant a concrete project path without inheriting broad read access. For example, the execution AI can adapt the following shape for the verified session. Match any runtime-required executable access precisely, keep organization policy in force, and confirm the adopted profile through an actual allowed read and a restricted outside marker. Do not combine this shape with the legacy workspace-write setting. The example only controls commands running under that sandbox. [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+
+```toml
+default_permissions = "synora_project"
+approval_policy = "on-request"
+
+[permissions.synora_project.filesystem]
+":minimal" = "read"
+"/approved/project" = "write"
+
+[permissions.synora_project.network]
+enabled = false
+```
+
+For a Claude review without shell execution, reuse the file-only example and expose only the required read, search and list tools where the launch supports an exact tool list. An editable file-only profile still needs separate write restrictions for a read-only reviewer. Verify outside-file behavior and the actual absence of unrestricted shell or connectors before sharing restricted data.
 
 For recurring shell execution, verify what the command and any scripts it loads can access. Python test discovery executes project code. On hosts with verified command protection, use narrow native rules or official contained auto-allow within the approved scope. Keep the shell, interpreter, and Orca command grants narrow. Verify the effective `allow`, `ask`, and `deny` rules, inherited sources, tool inventory, and startup options in the running session after changing a grant and after restarting it.
 

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from test_check_lifecycle import boundary_fixture, first_output_receipt, lifecycle_fixture, record_work_state
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +67,12 @@ class PrepareGoalTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("acceptance_digest", result.stderr)
 
+    def test_explicit_product_goal_cannot_use_a_generic_agreement(self):
+        self.agreement["goal_kind"] = "product"
+        result = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("product must describe", result.stderr)
+
     def test_goal_carries_domain_work_without_assuming_orca(self):
         self.agreement["scope"] = ["Compare summaries using the delegated interpretation limits."]
         self.agreement["done_when"] = ["An independent reviewer verifies the claims in the report."]
@@ -84,16 +91,27 @@ class PrepareGoalTest(unittest.TestCase):
             "requirements": [{
                 "id": "index", "component": "Index", "criterion": "Find records by source.",
                 "reason": "Readers need traceable observations.", "intent": "Show the source of each result.",
-                "requires": {"function": "release"},
+                "requires": {"function": "release"}, "researcher_visible": True,
             }],
         }
         checkpoint = self.project / "SYNORA.md"
         checkpoint.write_text("```synora-acceptance\n" + json.dumps(baseline) + "\n```\n")
         digest = sha256(json.dumps(baseline, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertIn("Specify goal_kind", self.render().stderr)
+        self.agreement["goal_kind"] = "setup"
+        self.assertEqual(self.render().returncode, 0)
+        self.agreement["goal_kind"] = "product"
         self.agreement.update(
             product={"objective": baseline["objective"], "component": "Index", "output_effect": "Show sources."},
             acceptance_digest=digest, requirement_ids=["index"],
         )
+        self.assertIn("lifecycle", self.render().stderr)
+        baseline["lifecycle"] = lifecycle_fixture(self.project, ["index"])
+        checkpoint.write_text("```synora-acceptance\n" + json.dumps(baseline) + "\n```\n")
+        digest = sha256(json.dumps(baseline, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.agreement.update(acceptance_digest=digest, boundary=boundary_fixture(self.project, digest, ["index"]))
+        output = first_output_receipt(self.project, baseline["lifecycle"]["mock"], digest, reviewed=True)
+        record_work_state(self.project, digest, first_output=output)
         result = self.render()
         self.assertEqual(result.returncode, 0, result.stderr)
         objective = json.loads(result.stdout)["native_request"]["objective"]

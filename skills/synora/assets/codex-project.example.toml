@@ -2,3 +2,8 @@
 # Ask for approval can use a different thread policy. Verify the live session.
 sandbox_mode = "workspace-write"
 approval_policy = "on-request"
+
+# This setting covers network access by sandboxed commands. Inspect external
+# tools separately. Workspace write scope alone does not restrict outside reads.
+[sandbox_workspace_write]
+network_access = false

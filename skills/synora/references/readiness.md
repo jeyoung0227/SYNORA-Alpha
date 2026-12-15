@@ -1,5 +1,7 @@
 # Verify SYNORA readiness and recover a stalled step
 
+Treat environment readiness and product admission as separate evidence. Use the [product lifecycle](lifecycle.md) for mock approval, scope, feasibility and resource clearance before starting product implementation.
+
 Use the [development continuity check](goals.md#check-development-continuity-before-ending-the-turn) for the current project action. A readiness assessment can retain evidence from a completed setup Goal. It cannot decide whether a separate development Goal is now active or authorized work will run after this reply.
 
 Mode is the user's preferred level of participation. The Architect can discuss design in Mode 2 while setup is incomplete. Record the Mode and the independent readiness states in the existing checkpoint. A ready report needs current evidence for each relevant capability. For a new Orca project the full baseline is below. In an existing environment, report supported capabilities and gaps against that same baseline.
@@ -7,7 +9,7 @@ Mode is the user's preferred level of participation. The Architect can discuss d
 | Check | Evidence to record |
 | --- | --- |
 | Bootstrap | Actual workspace identity, host, checkout and ref, protected conversational entry, accepted Handoff and canonical checkpoint. Distinguish the base branch from a separate Orca worktree. |
-| Communication | An observed readable answer and design comparison within the current conversation. Record the actual inline rendering or the usable table or text fallback. Record interactive behavior separately when needed. A workspace preview cannot establish any in-chat delivery. |
+| Communication | An observed readable answer and design comparison within the current conversation. Track session discovery, scratch write access, rendering and interaction separately. A visible fallback can support ongoing design when rich visuals need permission or are unverified. A workspace preview cannot establish any in-chat delivery. |
 | Collaboration | Two persistent, registered Codex and Claude roles in the intended workspace with distinct identity, actual model and a shared checkpoint revision. Record which conversation surface each uses. A new Orca project requires a client observation of both role tabs in the project tree. Correlate a question, response and actual Task result. The scoped baseline uses the Architect's artifact and an independent Claude review. |
 | Goal | Record the native Goal's current lifecycle on the verified Codex Architect thread and the observed authorized next action after the tested Task. A successful, completed test Goal still proves its tested continuation. Verify restart or rebind separately. |
 | Permissions | The prelaunch conditions for each acting role and actual permitted and refused operations. Check relevant external tools separately. Access proof and completion of an independent task are separate. |
